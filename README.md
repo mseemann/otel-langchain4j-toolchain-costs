@@ -1,6 +1,6 @@
 # What a Tool Call Really Costs
 
-Companion repo for the Medium article **"Was ein Tool-Call wirklich kostet: AI Observability lokal nachbauen mit Spring Boot, LangChain4j und Langfuse"** *(link to follow on publication)*.
+Companion repo for the Medium article **["What a Tool Call Really Costs: Rebuilding AI Observability Locally with Spring Boot, LangChain4j, and Langfuse"](https://medium.com/@mseemann.io/what-a-tool-call-really-costs-rebuilding-ai-observability-locally-with-spring-boot-langchain4j-6ca0bb6f4044)**.
 
 Builds on [otel-langchain4j-springboot](https://github.com/mseemann/otel-langchain4j-springboot): same manual `ChatModelListener` instrumentation, but the agent endpoint now chains two dependent tool calls (`lookup_order` → `get_tracking_status`) instead of one, and the trace is exported to two places at once — Jaeger for the operational view, and a self-hosted Langfuse instance for a real, per-trace $ cost.
 
