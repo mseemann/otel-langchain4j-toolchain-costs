@@ -1,0 +1,39 @@
+version: "3.8"
+
+# This compose file starts the OTel Collector and Jaeger only - the two pieces
+# that belong to *this* repo. Langfuse is NOT started here: it runs as its own,
+# separate Docker Compose stack - the official self-host setup, bundled in this
+# repo under langfuse/docker-compose.yml (see README -> "Setting up Langfuse").
+# The collector below reaches it via host.docker.internal, the same way you'd
+# reach any service running outside this compose project.
+#
+# Why two stacks instead of one? Langfuse's self-host compose is six containers
+# (web, worker, postgres, clickhouse, redis, minio) that you'll likely want to
+# keep running across many demo repos, not just this one - merging it into this
+# file would mean tearing it down and rebuilding it every time you
+# `docker compose down` this project.
+services:
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.154.0
+    command: ["--config=/etc/otel-collector-config.yml"]
+    volumes:
+      - ./otel-collector-config.yml:/etc/otel-collector-config.yml
+    ports:
+      - "4317:4317"   # OTLP gRPC
+      - "4318:4318"   # OTLP HTTP
+      - "8888:8888"   # collector's own metrics
+    environment:
+      # Basic-auth header for the Langfuse OTel endpoint, base64("public_key:secret_key").
+      # Generate it from your Langfuse project settings, then put it in a local .env
+      # file (already gitignored) as LANGFUSE_AUTH=...
+      - LANGFUSE_AUTH=${LANGFUSE_AUTH:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - jaeger
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.76.0
+    ports:
+      - "16686:16686"  # UI
+      - "14250:14250"  # model.proto gRPC, used by the otlp/jaeger exporter

@@ -1,0 +1,49 @@
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  batch:
+
+exporters:
+  otlp/jaeger:
+    endpoint: jaeger:4317
+    tls:
+      insecure: true
+
+  # Langfuse exposes an OTel-native ingestion endpoint - no custom exporter needed,
+  # plain otlphttp talking Basic Auth gets you the rest of the way.
+  otlphttp/langfuse:
+    endpoint: http://host.docker.internal:3001/api/public/otel
+    headers:
+      Authorization: "Basic ${env:LANGFUSE_AUTH}"
+      x-langfuse-ingestion-version: "4"
+
+  debug:
+    verbosity: basic
+
+service:
+  pipelines:
+    # Operational view: every span, full detail, no cost attached. This is the
+    # pipeline you'd put tail_sampling on in a real production setup once volume
+    # gets too high to keep 100% of traces.
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlp/jaeger, debug]
+
+    # Cost/eval view: Langfuse computes $ cost per trace from gen_ai.usage.input_tokens
+    # / gen_ai.usage.output_tokens (see LangChain4jOtelListener) multiplied by the
+    # model's published per-token price. That only adds up if every trace actually
+    # arrives - if you ever add sampling to the pipeline above, do NOT add it here
+    # too, or your cost dashboard quietly starts showing a fraction of what you're
+    # really spending. This repo has no sampling at all yet, but the moment you
+    # add it for Jaeger, keep this second, unsampled pipeline as-is.
+    traces/langfuse:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlphttp/langfuse]
